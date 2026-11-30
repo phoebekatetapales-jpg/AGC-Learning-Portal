@@ -9,7 +9,7 @@ const mdy = s => s.slice(5,7)+"/"+s.slice(8,10)+"/"+s.slice(0,4);
 const plusHour = t => { const [h,m] = t.split(":").map(Number); return pad((h+1)%24)+":"+pad(m); };
 const monthStart = () => today().slice(0,8)+"01";
 const monthEnd = () => { const d = new Date(); return iso(new Date(d.getFullYear(), d.getMonth()+1, 0)); };
-let HP = {status:"all", student:"all", from:monthStart(), to:monthEnd()};
+let HP = {status:"all", tutor:"all", student:"all", from:monthStart(), to:monthEnd()};
 function ensurePay(){
   if(S.pay) return S.pay;
   const paidIds = S.notes.filter(n => daysUntil(n.date) <= -7).map(n => n.id);
@@ -25,8 +25,8 @@ function hoursRows(){
   const done = S.notes.map(n => ({id:n.id,student:n.student,date:n.date,time:n.time||"",title:n.focus,status:"Attended"}));
   const sched = S.sessions.filter(x => x.date >= today()).map(x => ({id:x.id,student:x.student,date:x.date,time:x.time,title:x.subject,status:"Scheduled"}));
   return [...done, ...sched]
-    .filter(r => inRange(r.date) && (HP.status==="all" || r.status===HP.status) && (HP.student==="all" || r.student===HP.student))
-    .map(r => ({...r, name:stu(r.student)?.name||"Student", hours:1, earn:RATE, paid:!!P.paid[r.id]}))
+    .filter(r => inRange(r.date) && (HP.status==="all" || r.status===HP.status) && (HP.student==="all" || r.student===HP.student) && (HP.tutor==="all" || (stu(r.student)?.tutors||[]).includes(HP.tutor)))
+    .map(r => ({...r, name:stu(r.student)?.name||"Student", tutor:stu(r.student)?tutorsOf(stu(r.student)):"", hours:1, earn:RATE, paid:!!P.paid[r.id]}))
     .sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
 }
 const hpTable = (cols, rows, foot="") => `<div class="table-wrap"><table class="tbl"><thead><tr>${cols.map(c=>`<th scope="col"${c[1]?' class="num"':""}>${c[0]}</th>`).join("")}</tr></thead>
@@ -42,6 +42,7 @@ V.hours = () => {
   <div class="card hp-filters">
     <form data-form="hours">
       <div class="field"><label for="hst">Status</label><select id="hst" name="status">${[["all","All statuses"],["Attended","Attended"],["Scheduled","Scheduled"]].map(([v,l])=>`<option value="${v}" ${HP.status===v?"selected":""}>${l}</option>`).join("")}</select></div>
+      ${ME.role==="tutor"?"":`<div class="field"><label for="htu">Tutor</label><select id="htu" name="tutor"><option value="all">All tutors</option>${tutorNames().map(t=>`<option ${HP.tutor===t?"selected":""}>${esc(t)}</option>`).join("")}</select></div>`}
       <div class="field"><label for="hsu">Student</label><select id="hsu" name="student"><option value="all">All students</option>${S.students.map(s=>`<option value="${s.id}" ${HP.student===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div>
       <div class="field"><label for="hfr">From</label><input type="date" id="hfr" name="from" required value="${HP.from}"></div>
       <div class="field"><label for="hto">To</label><input type="date" id="hto" name="to" required value="${HP.to}"></div>
@@ -55,13 +56,14 @@ V.hours = () => {
     <div class="card"><div class="label">Awaiting payment</div><div class="big">${money2(unpaid)}</div><div class="small muted">Attended work not yet paid</div></div>
   </div>
   <section class="card hp-sec"><h2>Session hours</h2>
-    ${hpTable([["Date"],["Student &amp; title"],["Status"],["Hours",1],["Earnings",1],["Paid"],...(ME.role==="tutor"?[]:[["Actions"]])],
+    ${hpTable([["Date"],["Student &amp; title"],...(ME.role==="tutor"?[]:[["Tutor"]]),["Status"],["Hours",1],["Earnings",1],["Paid"],...(ME.role==="tutor"?[]:[["Actions"]])],
       rows.map(r=>`<tr><td>${mdy(r.date)}${r.time?`<div class="small muted">${fmtTime(r.time)} – ${fmtTime(plusHour(r.time))}</div>`:""}</td>
         <td><b style="font-family:var(--display);font-weight:600">${esc(r.name)}</b><div class="small muted">${esc(r.title)}</div></td>
+        ${ME.role==="tutor"?"":`<td>${r.tutor?esc(r.tutor):`<span class="muted">—</span>`}</td>`}
         <td><span class="tag ${r.status==="Attended"?"ok":"gold"}">${r.status}</span></td>
         <td class="num">${r.hours.toFixed(1)}</td><td class="num">${money2(r.earn)}</td><td>${yn(r.paid)}</td>
         ${ME.role==="tutor"?"":`<td><a class="linkish small" href="#/student/${r.student}">View student</a></td>`}</tr>`),
-      `<tfoot><tr><td></td><td></td><td>Totals</td><td class="num">${hrs.toFixed(1)}</td><td class="num">${money2(earn)}</td><td></td>${ME.role==="tutor"?"":"<td></td>"}</tr></tfoot>`)}
+      `<tfoot><tr><td></td><td></td>${ME.role==="tutor"?"":"<td></td>"}<td>Totals</td><td class="num">${hrs.toFixed(1)}</td><td class="num">${money2(earn)}</td><td></td>${ME.role==="tutor"?"":"<td></td>"}</tr></tfoot>`)}
   </section>
   <section class="card hp-sec"><h2>Other hours</h2>
     ${hpTable([["Date"],["Title"],["Hours",1],["Wage",1],["Paid"]], other.map(o=>`<tr><td>${mdy(o.date)}</td><td>${esc(o.title)}</td><td class="num">${o.hours.toFixed(1)}</td><td class="num">${money2(o.wage)}/hr</td><td>${yn(o.paid)}</td></tr>`))}
@@ -77,7 +79,7 @@ function downloadCsv(kind){
   const q = v => `"${String(v).replace(/"/g,'""')}"`;
   const P = ensurePay(), inRange = d => d >= HP.from && d <= HP.to;
   const lines = kind==="sessions"
-    ? [["Date","Time","Student","Title","Status","Hours","Earnings","Paid"], ...hoursRows().map(r=>[mdy(r.date), r.time?fmtTime(r.time)+" - "+fmtTime(plusHour(r.time)):"", r.name, r.title, r.status, r.hours.toFixed(1), r.earn.toFixed(2), r.paid?"Yes":"No"])]
+    ? [["Date","Time","Student","Tutor","Title","Status","Hours","Earnings","Paid"], ...hoursRows().map(r=>[mdy(r.date), r.time?fmtTime(r.time)+" - "+fmtTime(plusHour(r.time)):"", r.name, r.tutor, r.title, r.status, r.hours.toFixed(1), r.earn.toFixed(2), r.paid?"Yes":"No"])]
     : [["Date","Description","Method","Amount"], ...P.payments.filter(p=>inRange(p.date)).map(p=>[mdy(p.date), p.desc, p.method, p.amount.toFixed(2)])];
   const blob = new Blob([lines.map(l=>l.map(q).join(",")).join("\r\n")], {type:"text/csv"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);

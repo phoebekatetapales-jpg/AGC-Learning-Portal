@@ -189,10 +189,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
 
 /* Tutor hours & payments */
 .hp-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:24px}
-.hp-filters form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;flex:1 1 520px}
-.hp-filters .field{margin:0;flex:1 1 140px;min-width:0}
+.hp-filters form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;flex:1 1 100%}
+.hp-filters .field{margin:0;flex:1 1 130px;min-width:0}
 .hp-filters .field label{font-size:.8rem;color:var(--ink-soft)}
-.hp-dl{display:flex;gap:8px;flex-wrap:wrap}
+.hp-dl{display:flex;margin-left:auto;gap:8px;flex-wrap:wrap}
 .hp-sec{padding:0;overflow:hidden;margin-bottom:22px}
 .hp-sec>h2{margin:0;padding:18px 22px;background:var(--surface-2);font-size:1.1rem;border-bottom:1px solid var(--line)}
 .hp-sec .table-wrap{padding:6px 22px 4px}
