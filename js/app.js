@@ -206,7 +206,7 @@ document.addEventListener("submit", e => {
     save(); CAL.day = d.date; CAL.ym = d.date.slice(0,7);
     toast(added ? `Unavailable time added${added>1?` for ${added} weeks`:""}${skipped?` · ${skipped} skipped (already blocked)`:""}${clash?` · heads up: ${clash} session${clash>1?"s are":" is"} already booked then`:""}` : "Not added: that time is already blocked");
     render(); }
-  if(kind==="hours"){ HP = {status:d.status, student:d.student, from:d.from<=d.to?d.from:d.to, to:d.from<=d.to?d.to:d.from}; render(); }
+  if(kind==="hours"){ HP = {status:d.status, tutor:d.tutor||"all", student:d.student, from:d.from<=d.to?d.from:d.to, to:d.from<=d.to?d.to:d.from}; render(); }
   if(kind==="session"){ S.sessions.push({id:uid("ss"),student:d.student,date:d.date,time:d.time,subject:d.subject.trim(),service:d.service,mode:d.mode}); save(); toast("Session scheduled"); render(); }
 });
 window.addEventListener("hashchange", () => { if(route().name!=="quiz") lastQuiz=null; if(route().name!=="packages") RENEW=null; render(); window.scrollTo(0,0); });
