@@ -6,4 +6,4 @@
    Never put the service_role key here.
    ===================================================================== */
 const SUPABASE_URL = "https://ciovgnpdhagsbckhqfdg.supabase.co";
-const SUPABASE_ANON_KEY = "";
+const SUPABASE_ANON_KEY = "sb_publishable_-BhHlaf0R8PUfAJYNq1hXQ_UFCet1zo";

@@ -19,7 +19,7 @@ To preview it on your computer, run `npm run dev` in this folder and open http:/
 
 ## Connect to Supabase (one-time setup)
 
-1. **Keys.** Supabase → Project Settings → API. Put the **Project URL** and the **anon public** key in
+1. **Keys.** Supabase → Project Settings → API. Put the **Project URL** and the **publishable** (anon public) key in
    `js/config.js`. (The anon key is meant to be public. Never put the `service_role` key in the portal.)
 2. **Database.** Supabase → SQL Editor → New query. Paste all of `supabase/schema.sql` and click **Run**.
    Run it again whenever that file changes (it's safe to re-run).
