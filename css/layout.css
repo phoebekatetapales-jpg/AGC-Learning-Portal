@@ -35,3 +35,5 @@ main{padding:clamp(22px,4vw,44px) clamp(18px,4vw,48px) 60px;min-width:0}
   .topbar button{background:none;border:1px solid rgba(255,255,255,.25);color:var(--side-ink);border-radius:8px;padding:6px 12px;font-family:var(--display);cursor:pointer}
   .topbar b{font-family:var(--display);font-weight:500}
 }
+.installbtn{width:100%;margin:0 0 12px;background:rgba(197,155,78,.14);border:1px solid var(--gold);color:var(--side-ink);border-radius:8px;padding:9px 12px;font-family:var(--display);font-size:.88rem;cursor:pointer}
+.installbtn:hover{background:rgba(197,155,78,.26)}

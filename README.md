@@ -17,6 +17,20 @@ database itself decides what each person can see (`supabase/schema.sql`):
 To preview it on your computer, run `npm run dev` in this folder and open http://localhost:8081
 (nothing to install; stop with Ctrl+C). The preview uses the same Supabase database as the live site.
 
+## Install as an app
+
+The portal can be installed like an app (it's a Progressive Web App), with no app store:
+
+- **Android, Windows, Mac, Chromebook (Chrome or Edge):** open the portal and tap **Install the app**
+  (login page or sidebar), or use the install icon in the address bar.
+- **iPhone / iPad:** open the portal in **Safari** → Share → **Add to Home Screen**.
+  The portal's **Install the app** button shows these steps.
+
+The app always loads the latest version when online. Offline it opens but shows a message, because
+lessons and notes come from the database. Files: `manifest.webmanifest` (name, colours, icons),
+`sw.js` (offline copy; change `VERSION` to clear old copies), `js/pwa.js` (install button),
+`images/icon-*.png`.
+
 ## Connect to Supabase (one-time setup)
 
 1. **Keys.** Supabase → Project Settings → API. Put the **Project URL** and the **publishable** (anon public) key in
@@ -63,6 +77,7 @@ js/                     Loaded in this order; they share one global scope
   helpers.js            Settings and small helpers (dates, money, escaping, toast)
   data.js               Starter data (courses, demo students), permissions and data helpers
   config.js             Supabase URL and anon key
+  pwa.js                Install-as-app button (with manifest.webmanifest and sw.js)
   db.js                 Supabase: loads data after sign-in and saves each change
   components.js         UI pieces used by several views
   views/
