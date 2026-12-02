@@ -226,3 +226,13 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
 .acct-who .tag{align-self:flex-start}
 @media (max-width:1000px){.acct-invite .form-row{grid-template-columns:repeat(2,minmax(0,1fr))}.acct{grid-template-columns:1fr 1fr}.acct-who{grid-column:1/-1}}
 @media (max-width:600px){.acct-invite .form-row,.acct{grid-template-columns:1fr}}
+/* Settings page */
+.form-msg{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:rgba(47,107,79,.1);color:var(--ok)}
+.form-msg.bad{background:rgba(198,40,40,.08);color:var(--red)}
+.form-msg[hidden]{display:none}
+.theme-opts{display:flex;flex-direction:column;gap:8px}
+.theme-opt{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.theme-opt:has(input:checked){border-color:var(--gold);background:var(--surface-2)}
+.theme-opt input{margin-top:4px;accent-color:var(--btn-bg);width:16px;height:16px}
+.theme-opt span{display:flex;flex-direction:column;gap:2px}
+.theme-opt b{font-family:var(--display);font-weight:600}
