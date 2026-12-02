@@ -6,6 +6,9 @@ A demo learning portal for students, parents, tutors, admins and developers. The
 all data is saved in the browser (`localStorage`), and the login is for demonstration only.
 Every demo account's password is `agc2026` (listed under "Demo accounts" on the login page).
 
+To preview it on your computer, run `npm run dev` in this folder and open http://localhost:8081
+(nothing to install; stop with Ctrl+C).
+
 ## Folders
 
 ```
