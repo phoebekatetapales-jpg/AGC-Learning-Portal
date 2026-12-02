@@ -135,7 +135,8 @@ create or replace function public.guard_students() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare r text := public.my_role();
 begin
-  if auth.uid() is null or public.is_full_staff() then return new; end if;  -- SQL editor / full staff
+  -- SQL editor, full staff, or a trusted portal function (update_my_profile)
+  if auth.uid() is null or public.is_full_staff() or current_setting('agc.trusted', true) = '1' then return new; end if;
   if r = 'student' then
     if (new.data - 'done') is distinct from (old.data - 'done') then
       raise exception 'Students can only update their completed lessons';
@@ -316,6 +317,59 @@ begin
 end $$;
 revoke all on function public.renew_package(text, text) from public, anon;
 grant execute on function public.renew_package(text, text) to authenticated;
+
+-- ---------- Settings page: people update their own profile ----------
+-- Everyone except students can change their name (a student's name is the official record).
+-- A tutor's new name is also changed in every student's Tutor list, so they keep their students.
+-- Parents can also change their phone number.
+create or replace function public.update_my_profile(p_name text, p_phone text default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  r text := public.my_role(); old_name text := coalesce(public.my_name(), ''); sid text := public.my_student();
+  nm text := btrim(coalesce(p_name, ''));
+begin
+  if auth.uid() is null or r is null then raise exception 'Your account does not have access yet'; end if;
+  if nm = '' then raise exception 'Please enter your name'; end if;
+  if length(nm) > 120 then raise exception 'That name is too long'; end if;
+  if p_phone is not null and length(btrim(p_phone)) > 40 then raise exception 'That phone number is too long'; end if;
+  if r = 'student' and nm is distinct from old_name then
+    raise exception 'Students can''t change their name here. Ask AGC Tutorials to update it.';
+  end if;
+  perform set_config('agc.trusted', '1', true);
+  update public.profiles set full_name = nm where id = auth.uid();
+  if r = 'tutor' and old_name <> '' and nm <> old_name then
+    update public.students s set updated_at = now(), data = jsonb_set(s.data, '{tutors}',
+        (select coalesce(jsonb_agg(case when x.v = old_name then nm else x.v end), '[]')
+           from jsonb_array_elements_text(s.data -> 'tutors') as x(v)))
+      where s.data -> 'tutors' ? old_name;
+    update public.app_settings set data = to_jsonb(nm), updated_at = now() where key = 'tutor' and data = to_jsonb(old_name);
+  end if;
+  if r = 'parent' and sid is not null then
+    update public.students set data = jsonb_set(data, '{parent}', to_jsonb(nm)), updated_at = now() where id = sid;
+    if p_phone is not null then
+      insert into public.student_profiles (student_id, data) values (sid, jsonb_build_object('parentPhone', btrim(p_phone)))
+        on conflict (student_id) do update
+        set data = public.student_profiles.data || jsonb_build_object('parentPhone', btrim(p_phone)), updated_at = now();
+    end if;
+  end if;
+  perform set_config('agc.trusted', '', true);
+  return jsonb_build_object('name', nm);
+end $$;
+revoke all on function public.update_my_profile(text, text) from public, anon;
+grant execute on function public.update_my_profile(text, text) to authenticated;
+
+-- When someone confirms a new email address, show it on the Accounts page too.
+create or replace function public.sync_profile_email() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.email is distinct from old.email then
+    update public.profiles set email = coalesce(new.email, '') where id = new.id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_email on auth.users;
+create trigger on_auth_user_email after update of email on auth.users
+  for each row execute function public.sync_profile_email();
 
 -- ---------- table access for signed-in users (rows are still filtered by the policies above) ----------
 grant select, insert, update, delete on public.profiles, public.students, public.student_profiles,

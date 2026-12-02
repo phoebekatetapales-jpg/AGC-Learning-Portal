@@ -4,21 +4,21 @@
    ===================================================================== */
 /* ---------- navigation ---------- */
 const NAV = {
-  student:[["dashboard","Dashboard"],["courses","My courses"],["assignments","Assignments"],["assessments","Assessments"],["notes","Session notes"],["schedule","Schedule"]],
-  parent:[["overview","Overview"],["notes","Session notes"],["schedule","Schedule"],["packages","Packages & balance"]],
-  tutor:[["tdash","Dashboard"],["log","Log a session"],["review","Review work"],["schedule","Schedule"],["calendar","Calendar"],["hours","Hours & payments"],["library","Course library"]],
-  admin:[["adash","Students & progress"],["tutors","Tutors"],["profiles","Student profiles"],["schedule","Schedule"],["calendar","Calendar"]],
-  superadmin:[["portal","Portal progress"],["adash","Students & progress"],["tutors","Tutors"],["profiles","Student profiles"],["schedule","Schedule"],["calendar","Calendar"],["hours","Tutor hours & payments"],["access","Admin access"],["accounts","Accounts"]],
-  developer:[["dev","System"],["devdata","Data editor"],["accounts","Accounts"]]
+  student:[["dashboard","Dashboard"],["courses","My courses"],["assignments","Assignments"],["assessments","Assessments"],["notes","Session notes"],["schedule","Schedule"],["settings","Settings"]],
+  parent:[["overview","Overview"],["notes","Session notes"],["schedule","Schedule"],["packages","Packages & balance"],["settings","Settings"]],
+  tutor:[["tdash","Dashboard"],["log","Log a session"],["review","Review work"],["schedule","Schedule"],["calendar","Calendar"],["hours","Hours & payments"],["library","Course library"],["settings","Settings"]],
+  admin:[["adash","Students & progress"],["tutors","Tutors"],["profiles","Student profiles"],["schedule","Schedule"],["calendar","Calendar"],["settings","Settings"]],
+  superadmin:[["portal","Portal progress"],["adash","Students & progress"],["tutors","Tutors"],["profiles","Student profiles"],["schedule","Schedule"],["calendar","Calendar"],["hours","Tutor hours & payments"],["access","Admin access"],["accounts","Accounts"],["settings","Settings"]],
+  developer:[["dev","System"],["devdata","Data editor"],["accounts","Accounts"],["settings","Settings"]]
 };
 const ALLOWED = {
-  student:["dashboard","courses","course","lesson","assignments","assignment","assessments","quiz","notes","schedule"],
-  parent:["overview","notes","schedule","packages"],
+  student:["dashboard","courses","course","lesson","assignments","assignment","assessments","quiz","notes","schedule","settings"],
+  parent:["overview","notes","schedule","packages","settings"],
   // Tutors don't see student pages (progress or profiles): only Admin and Super Admin do.
-  tutor:["tdash","log","review","assignment","schedule","calendar","hours","library","course","lesson"],
-  admin:["adash","tutors","tutor","student","profiles","profile","schedule","calendar"],
-  superadmin:["portal","adash","tutors","tutor","student","profiles","profile","schedule","calendar","hours","access","accounts"],
-  developer:["dev","devdata","accounts"]
+  tutor:["tdash","log","review","assignment","schedule","calendar","hours","library","course","lesson","settings"],
+  admin:["adash","tutors","tutor","student","profiles","profile","schedule","calendar","settings"],
+  superadmin:["portal","adash","tutors","tutor","student","profiles","profile","schedule","calendar","hours","access","accounts","settings"],
+  developer:["dev","devdata","accounts","settings"]
 };
 // Pages the Admin only sees when the Super Admin allows it
 const NEEDS = {adash:"viewStudents", tutors:"viewStudents", tutor:"viewStudents", student:"viewStudents", profiles:"viewProfiles", profile:"viewProfiles", schedule:"viewSchedule", calendar:"viewSchedule"};
@@ -218,6 +218,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", e => {
   if(e.target.id==="vas"){ if(ME?.role==="developer" || ME?.dev) switchView(e.target.value); return; }
+  if(e.target.name==="theme"){ setTheme(e.target.value); toast("Appearance updated"); return; }
   if(e.target.name==="allday"){ e.target.closest(".av-panel")?.classList.toggle("is-allday", e.target.checked); return; }
   if(e.target.id==="dk"){ location.hash = "#/devdata/"+e.target.value; return; }
   if(e.target.id==="devimp" && e.target.files[0]){ const file = e.target.files[0]; file.text().then(txt => {
@@ -287,6 +288,9 @@ document.addEventListener("submit", e => {
     save(); CAL.day = d.date; CAL.ym = d.date.slice(0,7);
     toast(added ? `Unavailable time added${added>1?` for ${added} weeks`:""}${skipped?` · ${skipped} skipped (already blocked)`:""}${clash?` · heads up: ${clash} session${clash>1?"s are":" is"} already booked then`:""}` : "Not added: that time is already blocked");
     render(); }
+  if(kind==="myprofile"){ saveMyProfile(f, d); }
+  if(kind==="myemail"){ changeMyEmail(f, d); }
+  if(kind==="mypassword"){ changeMyPassword(f, d); }
   if(kind==="hours"){ HP = {status:d.status, tutor:d.tutor||"all", student:d.student, from:d.from<=d.to?d.from:d.to, to:d.from<=d.to?d.to:d.from}; render(); }
   if(kind==="session"){ S.sessions.push({id:uid("ss"),student:d.student,date:d.date,time:d.time,subject:d.subject.trim(),service:d.service,mode:d.mode}); save(); toast("Session scheduled"); render(); }
 });
