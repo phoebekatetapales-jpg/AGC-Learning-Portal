@@ -236,3 +236,34 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
 .theme-opt input{margin-top:4px;accent-color:var(--btn-bg);width:16px;height:16px}
 .theme-opt span{display:flex;flex-direction:column;gap:2px}
 .theme-opt b{font-family:var(--display);font-weight:600}
+/* Calendar day panel: slides in from the right (bottom sheet on phones) */
+.day-panel{position:fixed;inset:0;z-index:60;display:flex;justify-content:flex-end}
+.dp-backdrop{position:absolute;inset:0;background:rgba(7,24,46,.5)}
+.dp-sheet{position:relative;width:min(520px,100%);height:100%;background:var(--surface);color:var(--ink);display:flex;flex-direction:column;box-shadow:-18px 0 48px rgba(7,24,46,.28);outline:none}
+.day-panel.anim .dp-backdrop{animation:dpFade .25s both}
+.day-panel.anim .dp-sheet{animation:dpIn .3s cubic-bezier(.2,.8,.2,1) both}
+.dp-head{display:flex;align-items:center;gap:10px;padding:18px 20px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+.dp-title{flex:1;min-width:0}
+.dp-title h2{margin:2px 0;font-size:1.2rem;line-height:1.25}
+.dp-step,.dp-x{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:1.3rem;line-height:1;cursor:pointer;display:grid;place-items:center}
+.dp-step:hover,.dp-x:hover{border-color:var(--gold)}
+.dp-x{font-size:1.5rem;margin-left:4px}
+.dp-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px 24px;display:flex;flex-direction:column;gap:20px}
+.day-block h3{margin:0 0 8px;font-size:.95rem;text-transform:uppercase;letter-spacing:.06em;color:var(--gold-text)}
+.day-av{border:1px solid var(--warn);border-radius:10px;padding:12px 14px;background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(154,91,18,.06) 8px 16px)}
+.day-av h3{color:var(--warn)}
+.dp-foot{display:flex;gap:10px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--line)}
+.dp-foot .btn-primary{margin-left:auto}
+html.panel-open{overflow:hidden}
+@keyframes dpIn{from{transform:translateX(100%)}to{transform:none}}
+@keyframes dpUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes dpFade{from{opacity:0}to{opacity:1}}
+@media (max-width:640px){
+  .day-panel{align-items:flex-end}
+  .dp-sheet{width:100%;height:88%;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(7,24,46,.28)}
+  .day-panel.anim .dp-sheet{animation-name:dpUp}
+  .dp-head{border-radius:18px 18px 0 0;padding:14px 14px}
+  .dp-body,.dp-foot{padding-left:16px;padding-right:16px}
+  .dp-foot .btn{flex:1 1 auto}
+}
+@media (prefers-reduced-motion:reduce){.day-panel.anim .dp-sheet,.day-panel.anim .dp-backdrop{animation:none}}

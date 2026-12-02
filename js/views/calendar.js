@@ -51,10 +51,9 @@ V.calendar = () => {
       ${chips.length>3?`<span class="cal-more">+${chips.length-3} more</span>`:""}
       <span class="cal-dots">${av.length?`<span class="cal-avdot" title="Unavailable"></span>`:""}${l.length?`<span class="cal-dot${l.some(e=>e.kind==="Scheduled")?" sched":""}">${l.length}</span>`:""}</span></button>`);
   }
-  const dayEv = ev[CAL.day] || [], dayAv = availOn(CAL.day);
   const monthAv = (S.unavail||[]).filter(a => a.date.startsWith(CAL.ym)).length;
   const label = new Date(y, m-1, 1).toLocaleDateString("en-US",{month:"long",year:"numeric"});
-  return `<div class="head"><h1>Calendar</h1><p>Every tutoring session by month: what's scheduled, what's already been taught, and when ${esc(S.tutor.split(" ")[0])} is unavailable. Select a day to see its details.</p></div>
+  return `<div class="head"><h1>Calendar</h1><p>Every tutoring session by month: what's scheduled, what's already been taught, and when ${esc(S.tutor.split(" ")[0])} is unavailable. Click a day to see its schedule.</p></div>
   <div class="cal-bar card">
     <div class="cal-nav"><button class="btn btn-ghost btn-sm" data-act="calmove" data-n="-1" aria-label="Previous month">‹ Prev</button>
       <h2 class="cal-title">${label}</h2>
@@ -66,7 +65,37 @@ V.calendar = () => {
     <div class="cal-grid cal-head">${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>`<div>${d}</div>`).join("")}</div>
     <div class="cal-grid">${cells.join("")}</div>
   </div>
-  <h2 class="section-title">${fmtLong(CAL.day)}</h2>
-  ${dayAv.length?`<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 4px">Unavailable</h3><div class="list">${dayAv.map(a=>`<div class="row"><div><h4>${a.allDay?"All day":fmtTime(a.start)+" – "+fmtTime(a.end)}</h4><div class="meta">${esc(S.tutor)} can't take sessions${clashes(a).length?` · <span style="color:var(--warn)">${clashes(a).length} session${clashes(a).length>1?"s":""} booked in this time</span>`:""}</div></div>${canAvail()?`<button class="btn btn-ghost btn-sm" data-act="avdel" data-id="${a.id}" aria-label="Remove unavailable time ${a.allDay?"all day":fmtTime(a.start)+" to "+fmtTime(a.end)}">Remove</button>`:`<span class="tag warn">Unavailable</span>`}</div>`).join("")}</div></div>`:""}
-  <div class="card">${dayEv.length?`<div class="list">${dayEv.map(e=>`<div class="row"><div><h4>${e.time?fmtTime(e.time)+" – "+fmtTime(plusHour(e.time))+" · ":""}${esc(stu(e.student)?.name||"Student")}</h4><div class="meta">${esc(e.title)} · ${esc(e.service||"")}${e.mode?" · "+esc(e.mode):""}${e.kind==="Scheduled"&&e.time&&dayAv.some(b=>e.time<b.end&&plusHour(e.time)>b.start)?` · <span style="color:var(--warn)">During unavailable time</span>`:""}</div></div><span class="tag ${calTag(e.kind)}">${e.kind}</span></div>`).join("")}</div>`:`<p class="muted" style="margin:0">No sessions on this day.</p>`}</div>`;
+  ${CAL.open ? dayPanel(ev[CAL.day] || [], availOn(CAL.day)) : ""}`;
 };
+
+/* ---------- day panel: clicking a day slides its schedule in from the side (bottom sheet on phones) ---------- */
+function dayPanel(dayEv, dayAv){
+  const sessions = dayEv.length ? `<div class="list">${dayEv.map(e=>`<div class="row"><div><h4>${e.time?fmtTime(e.time)+" – "+fmtTime(plusHour(e.time))+" · ":""}${esc(stu(e.student)?.name||"Student")}</h4><div class="meta">${esc(e.title)} · ${esc(e.service||"")}${e.mode?" · "+esc(e.mode):""}${e.kind==="Scheduled"&&e.time&&dayAv.some(b=>e.time<b.end&&plusHour(e.time)>b.start)?` · <span style="color:var(--warn)">During unavailable time</span>`:""}</div></div><span class="tag ${calTag(e.kind)}">${e.kind}</span></div>`).join("")}</div>`
+    : `<p class="muted" style="margin:0">No sessions on this day.</p>`;
+  const unavailable = dayAv.length ? `<div class="day-block day-av"><h3>Unavailable</h3><div class="list">${dayAv.map(a=>`<div class="row"><div><h4>${a.allDay?"All day":fmtTime(a.start)+" – "+fmtTime(a.end)}</h4><div class="meta">${esc(S.tutor)} can't take sessions${clashes(a).length?` · <span style="color:var(--warn)">${clashes(a).length} session${clashes(a).length>1?"s":""} booked in this time</span>`:""}</div></div>${canAvail()?`<button class="btn btn-ghost btn-sm" data-act="avdel" data-id="${a.id}" aria-label="Remove unavailable time ${a.allDay?"all day":fmtTime(a.start)+" to "+fmtTime(a.end)}">Remove</button>`:`<span class="tag warn">Unavailable</span>`}</div>`).join("")}</div></div>` : "";
+  const counts = [dayEv.filter(e=>e.kind==="Scheduled").length+" scheduled", dayEv.filter(e=>e.kind==="Attended").length+" attended"].join(" · ");
+  return `<div class="day-panel${CAL.anim?" anim":""}">
+    <div class="dp-backdrop" data-act="calclose"></div>
+    <div class="dp-sheet" role="dialog" aria-modal="true" aria-labelledby="dpTitle" tabindex="-1">
+      <div class="dp-head">
+        <button class="dp-step" data-act="calstep" data-n="-1" aria-label="Previous day">‹</button>
+        <div class="dp-title"><div class="label">${CAL.day===today()?"Today":"Schedule"}</div><h2 id="dpTitle">${fmtLong(CAL.day)}</h2><div class="small muted">${counts}${dayAv.length?" · unavailable time":""}</div></div>
+        <button class="dp-step" data-act="calstep" data-n="1" aria-label="Next day">›</button>
+        <button class="dp-x" data-act="calclose" aria-label="Close">&times;</button>
+      </div>
+      <div class="dp-body">${unavailable}<div class="day-block"><h3>Sessions</h3>${sessions}</div></div>
+      <div class="dp-foot">
+        ${canAvail()?`<button class="btn btn-ghost" data-act="calavail">+ Add unavailability</button>`:""}
+        ${ME.role==="tutor"?`<a class="btn btn-ghost" href="#/schedule">Schedule a session</a>`:""}
+        <button class="btn btn-primary" data-act="calclose">Close</button>
+      </div>
+    </div>
+  </div>`;
+}
+function closeDayPanel(){ CAL.open = false; render(); document.querySelector(`.cal-cell[data-d="${CAL.day}"]`)?.focus(); }
+document.addEventListener("keydown", e => {
+  if(!CAL.open || !document.querySelector(".day-panel")) return;
+  if(e.key==="Escape") closeDayPanel();
+  if(e.key==="ArrowLeft" || e.key==="ArrowRight"){ if(/input|select|textarea/i.test(e.target.tagName)) return; stepDay(e.key==="ArrowLeft"?-1:1); }
+});
+function stepDay(n){ const d = parse(CAL.day); d.setDate(d.getDate()+n); CAL.day = iso(d); CAL.ym = CAL.day.slice(0,7); CAL.anim = false; render(); }
