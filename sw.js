@@ -4,7 +4,7 @@
    Supabase requests (logins and data) are never cached.
    Change VERSION to clear old saved copies on everyone's devices.
    ===================================================================== */
-const VERSION = "agc-portal-v2";
+const VERSION = "agc-portal-v3";
 const SUPABASE_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
 const SHELL = [
   "index.html", "manifest.webmanifest", "favicon.ico",

@@ -169,6 +169,10 @@ function render(){
     </aside>
     <main><div class="page">${html}</div></main></div>`;
   document.querySelector("main").focus?.();
+  // A side panel is open: stop the page behind it scrolling, and move focus into it when it opens
+  const panel = document.querySelector(".day-panel");
+  document.documentElement.classList.toggle("panel-open", !!panel);
+  if(panel && panel.classList.contains("anim")){ panel.querySelector(".dp-sheet").focus(); CAL.anim = false; }
 }
 
 /* ---------- events ---------- */
@@ -189,12 +193,15 @@ document.addEventListener("click", e => {
   if(a==="retake"){ lastQuiz = null; render(); window.scrollTo(0,0); }
   if(a==="csv"){ downloadCsv(b.dataset.kind); toast("Download started"); }
   if(a==="devback"){ switchView("developer"); }
-  if(a==="calday"){ CAL.day = b.dataset.d; render(); }
+  if(a==="calday"){ CAL.day = b.dataset.d; CAL.open = true; CAL.anim = true; render(); }
+  if(a==="calclose"){ closeDayPanel(); }
+  if(a==="calstep"){ stepDay(Number(b.dataset.n)); }
+  if(a==="calavail"){ CAL.open = false; render(); const dd = document.querySelector(".av-drop"); if(dd){ dd.open = true; dd.scrollIntoView({behavior:"smooth",block:"center"}); dd.querySelector("input,select")?.focus(); } }
   if(a==="calmove"){ const [y,m] = CAL.ym.split("-").map(Number); const d = new Date(y, m-1+Number(b.dataset.n), 1); CAL.ym = iso(d).slice(0,7); CAL.day = CAL.ym===today().slice(0,7) ? today() : iso(d); render(); }
   if(a==="avdel" && canAvail()){ S.unavail = (S.unavail||[]).filter(x => x.id!==b.dataset.id); save(); toast("Unavailable time removed"); render(); }
   if(a==="renewpick" && ME?.role==="parent"){ RENEW = b.dataset.pkg; render(); document.getElementById("renew")?.scrollIntoView({behavior:"smooth",block:"start"}); }
   if(a==="renewcancel"){ RENEW = null; render(); }
-  if(a==="caltoday"){ CAL = {ym:today().slice(0,7), day:today()}; render(); }
+  if(a==="caltoday"){ CAL = {ym:today().slice(0,7), day:today(), open:false}; render(); }
   if(a==="devrevert"){ render(); toast("Edits discarded"); }
   if(a==="devclearerr"){ try{ localStorage.removeItem(ERR_KEY); }catch(e){} logDev("Cleared the error log"); save(); toast("Error log cleared"); render(); }
   if(a==="devexport"){ const blob = new Blob([JSON.stringify(S,null,2)],{type:"application/json"}); const l = document.createElement("a");
@@ -294,7 +301,7 @@ document.addEventListener("submit", e => {
   if(kind==="hours"){ HP = {status:d.status, tutor:d.tutor||"all", student:d.student, from:d.from<=d.to?d.from:d.to, to:d.from<=d.to?d.to:d.from}; render(); }
   if(kind==="session"){ S.sessions.push({id:uid("ss"),student:d.student,date:d.date,time:d.time,subject:d.subject.trim(),service:d.service,mode:d.mode}); save(); toast("Session scheduled"); render(); }
 });
-window.addEventListener("hashchange", () => { if(!ME || !S) return; if(route().name!=="quiz") lastQuiz=null; if(route().name!=="packages") RENEW=null; render(); window.scrollTo(0,0); });
+window.addEventListener("hashchange", () => { if(!ME || !S) return; if(route().name!=="calendar") CAL.open = false; if(route().name!=="quiz") lastQuiz=null; if(route().name!=="packages") RENEW=null; render(); window.scrollTo(0,0); });
 
 /* ---------- start ---------- */
 async function start(){
