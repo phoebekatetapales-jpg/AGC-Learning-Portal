@@ -1,0 +1,9 @@
+{
+  "name": "agc-learning-portal",
+  "private": true,
+  "description": "AGC Learning Portal (static HTML/CSS/JS, deployed by Vercel). No dependencies to install.",
+  "scripts": {
+    "dev": "node tools/preview.js",
+    "start": "node tools/preview.js"
+  }
+}
