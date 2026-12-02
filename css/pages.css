@@ -215,3 +215,14 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
 .perm b{font-family:var(--display);font-weight:500;display:block}
 .perm input{width:20px;height:20px;accent-color:var(--navy);flex:none}
 .locked{border-left:4px solid var(--warn)}
+/* Accounts page */
+.acct-invite{margin-bottom:8px}
+.acct-invite .form-row{grid-template-columns:repeat(4,minmax(0,1fr))}
+.acct-list{display:flex;flex-direction:column;gap:10px}
+.acct{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.1fr) auto;gap:12px;align-items:end;padding:14px 18px}
+.acct .field{margin:0}
+.acct-who{display:flex;flex-direction:column;gap:6px;align-self:center;min-width:0}
+.acct-who b{overflow-wrap:anywhere;font-family:var(--display);font-weight:600}
+.acct-who .tag{align-self:flex-start}
+@media (max-width:1000px){.acct-invite .form-row{grid-template-columns:repeat(2,minmax(0,1fr))}.acct{grid-template-columns:1fr 1fr}.acct-who{grid-column:1/-1}}
+@media (max-width:600px){.acct-invite .form-row,.acct{grid-template-columns:1fr}}

@@ -8,8 +8,8 @@ const NAV = {
   parent:[["overview","Overview"],["notes","Session notes"],["schedule","Schedule"],["packages","Packages & balance"]],
   tutor:[["tdash","Dashboard"],["log","Log a session"],["review","Review work"],["schedule","Schedule"],["calendar","Calendar"],["hours","Hours & payments"],["library","Course library"]],
   admin:[["adash","Students & progress"],["tutors","Tutors"],["profiles","Student profiles"],["schedule","Schedule"],["calendar","Calendar"]],
-  superadmin:[["portal","Portal progress"],["adash","Students & progress"],["tutors","Tutors"],["profiles","Student profiles"],["schedule","Schedule"],["calendar","Calendar"],["hours","Tutor hours & payments"],["access","Admin access"]],
-  developer:[["dev","System"],["devdata","Data editor"]]
+  superadmin:[["portal","Portal progress"],["adash","Students & progress"],["tutors","Tutors"],["profiles","Student profiles"],["schedule","Schedule"],["calendar","Calendar"],["hours","Tutor hours & payments"],["access","Admin access"],["accounts","Accounts"]],
+  developer:[["dev","System"],["devdata","Data editor"],["accounts","Accounts"]]
 };
 const ALLOWED = {
   student:["dashboard","courses","course","lesson","assignments","assignment","assessments","quiz","notes","schedule"],
@@ -17,77 +17,139 @@ const ALLOWED = {
   // Tutors don't see student pages (progress or profiles): only Admin and Super Admin do.
   tutor:["tdash","log","review","assignment","schedule","calendar","hours","library","course","lesson"],
   admin:["adash","tutors","tutor","student","profiles","profile","schedule","calendar"],
-  superadmin:["portal","adash","tutors","tutor","student","profiles","profile","schedule","calendar","hours","access"],
-  developer:["dev","devdata"]
+  superadmin:["portal","adash","tutors","tutor","student","profiles","profile","schedule","calendar","hours","access","accounts"],
+  developer:["dev","devdata","accounts"]
 };
 // Pages the Admin only sees when the Super Admin allows it
 const NEEDS = {adash:"viewStudents", tutors:"viewStudents", tutor:"viewStudents", student:"viewStudents", profiles:"viewProfiles", profile:"viewProfiles", schedule:"viewSchedule", calendar:"viewSchedule"};
 const navFor = role => NAV[role].filter(([k]) => role!=="admin" || !NEEDS[k] || can(NEEDS[k]));
 function route(){ const h = location.hash.replace(/^#\/?/,""); const [name,...args] = h.split("/"); return {name,args}; }
 
-/* ---------- Login (email + password) ----------
-   DEMO ONLY: there is no server, so accounts and the password live in this page and anyone can read them.
-   Before real families use the portal, sign-in must move to a real service (e.g. Supabase Auth). */
-const DEMO_PASSWORD = "agc2026";
-const slug = n => String(n||"").toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g,"").trim().replace(/ +/g,".");
-function accounts(){
-  const list = [
-    {email:"rconcepcion@agctutorials.com", role:"tutor", label:"Tutor · "+S.tutor},
-    {email:"admin@agctutorials.com", role:"admin", label:"Admin · "+ADMIN},
-    {email:"superadmin@agctutorials.com", role:"superadmin", label:"Super Admin · "+SUPER},
-    {email:"developer@agctutorials.com", role:"developer", label:"Developer"}
-  ];
-  S.students.forEach(s => {
-    list.push({email:slug(s.name)+"@students.agctutorials.com", role:"student", student:s.id, label:"Student · "+s.name});
-    if(s.parentEmail && !list.some(a=>a.email===s.parentEmail.toLowerCase())) list.push({email:s.parentEmail.toLowerCase(), role:"parent", student:s.id, label:"Parent · "+s.parent});
-  });
-  return list;
-}
-function renderLogin(){
-  const accts = accounts();
-  document.getElementById("root").innerHTML = `<div class="login"><div class="login-card narrow">
-    <div class="login-logo"><img src="${LOGO}" alt="AGC Tutorials — Aspire. Grow. Conquer."></div>
-    <h1>Log in</h1><p class="sub">Welcome to the AGC Learning Portal.</p>
-    <form class="login-form" id="loginForm" novalidate>
-      <div class="login-err" role="alert" hidden></div>
+/* ---------- Sign-in (Supabase Auth) ----------
+   Accounts are real Supabase users. A new account has no role (and sees nothing) until the
+   Super Admin gives it one on the Accounts page. Data access is enforced by the database. */
+const loginShell = (title, sub, body, foot="") => `<div class="login"><div class="login-card narrow">
+  <div class="login-logo"><img src="${LOGO}" alt="AGC Tutorials — Aspire. Grow. Conquer."></div>
+  <h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:""}${body}${foot}</div></div>`;
+const loginErr = msg => `<div class="login-err" role="alert" ${msg?"":"hidden"}>${esc(msg||"")}</div>`;
+function showLoginError(f, msg){ const e = f.querySelector(".login-err"); e.textContent = msg; e.hidden = false; }
+function busy(f, on, label){ const b = f.querySelector('button[type="submit"]'); if(!b.dataset.label) b.dataset.label = b.textContent; b.disabled = on; b.textContent = on ? label : b.dataset.label; }
+const authMsg = err => /invalid login/i.test(err?.message||"") ? "That email and password don't match. Check them and try again."
+  : /email not confirmed/i.test(err?.message||"") ? "Please open the link in the email we sent you first."
+  : /rate limit|too many/i.test(err?.message||"") ? "Too many tries. Please wait a few minutes and try again."
+  : /fetch|network/i.test(err?.message||"") ? "Can't reach the portal right now. Check your internet connection and try again."
+  : (err?.message || "Something went wrong. Please try again.");
+
+function renderLogin(msg){
+  document.getElementById("root").innerHTML = loginShell("Log in", "Welcome to the AGC Learning Portal.",
+    `<form class="login-form" id="loginForm" novalidate>
+      ${loginErr(msg)}
       <div class="field"><label for="le">Email</label><input type="email" id="le" name="email" autocomplete="username" required></div>
       <div class="field"><label for="lp">Password</label><div class="pw"><input type="password" id="lp" name="password" autocomplete="current-password" required><button type="button" data-act="togglepw" aria-controls="lp" aria-pressed="false">Show</button></div></div>
-      <div class="login-row"><label><input type="checkbox" name="remember" checked> Keep me logged in</label><a href="mailto:rconcepcion@agctutorials.com?subject=${encodeURIComponent("AGC Learning Portal password help")}">Forgot password?</a></div>
+      <div class="login-row"><label><input type="checkbox" name="remember" ${(()=>{try{return localStorage.getItem(REMEMBER_KEY)==="0"?"":"checked"}catch(e){return "checked"}})()}> Keep me logged in</label><button type="button" class="linkbtn" data-act="forgot">Forgot password?</button></div>
       <button type="submit" class="btn btn-primary">Log in</button>
-    </form>
-    <details class="demo"><summary>Demo accounts</summary>
-      <p>Every demo account uses the password <b>${DEMO_PASSWORD}</b>. Click one to fill it in.</p>
-      <ul>${accts.map(a=>`<li><button type="button" data-act="demofill" data-email="${esc(a.email)}"><b>${esc(a.email)}</b><span>${esc(a.label)}</span></button></li>`).join("")}</ul>
-    </details>
-    <p class="foot">Changes are saved in this browser · <button data-act="reset" style="background:none;border:0;color:var(--gold-text);cursor:pointer;text-decoration:underline;font:inherit">Reset demo data</button></p>
-  </div></div>`;
-  const f = document.getElementById("loginForm"), err = f.querySelector(".login-err");
-  f.addEventListener("input", () => { err.hidden = true; });
-  f.addEventListener("submit", e => {
+    </form>`,
+    `<p class="foot">New to the portal? Ask AGC Tutorials for an invitation at <a href="mailto:rconcepcion@agctutorials.com">rconcepcion@agctutorials.com</a>.</p>`);
+  const f = document.getElementById("loginForm");
+  f.addEventListener("input", () => { f.querySelector(".login-err").hidden = true; });
+  f.addEventListener("submit", async e => {
     e.preventDefault();
-    const email = f.email.value.trim().toLowerCase(), pw = f.password.value;
-    if(!email || !pw){ err.textContent = "Enter your email and password."; err.hidden = false; (email?f.password:f.email).focus(); return; }
-    const a = accounts().find(x => x.email === email);
-    if(!a || pw !== DEMO_PASSWORD){ err.textContent = "That email and password don't match. Check them and try again."; err.hidden = false; f.password.value = ""; f.password.focus(); return; }
-    ME = {role:a.role, student:a.student||null, email:a.email};
-    if(f.remember.checked) saveMe(); else { try{ localStorage.removeItem(ME_KEY); }catch(e2){} }
-    location.hash = "#/"+NAV[ME.role][0][0]; render();
+    const email = f.email.value.trim().toLowerCase(), password = f.password.value;
+    if(!email || !password){ showLoginError(f, "Enter your email and password."); (email?f.password:f.email).focus(); return; }
+    try { localStorage.setItem(REMEMBER_KEY, f.remember.checked ? "1" : "0"); } catch(e2) {}
+    busy(f, true, "Logging in…");
+    const {data, error} = await sb.auth.signInWithPassword({email, password});
+    if(error){ busy(f, false); showLoginError(f, authMsg(error)); f.password.value = ""; f.password.focus(); return; }
+    await enter(data.user);
   });
 }
+function renderForgot(){
+  document.getElementById("root").innerHTML = loginShell("Reset your password", "We'll email you a link to choose a new password.",
+    `<form class="login-form" id="forgotForm" novalidate>${loginErr("")}
+      <div class="field"><label for="fe">Email</label><input type="email" id="fe" name="email" autocomplete="username" required></div>
+      <button type="submit" class="btn btn-primary">Email me a reset link</button></form>`,
+    `<p class="foot"><button type="button" class="linkbtn" data-act="tologin">Back to log in</button></p>`);
+  const f = document.getElementById("forgotForm");
+  f.addEventListener("submit", async e => {
+    e.preventDefault(); const email = f.email.value.trim();
+    if(!email){ showLoginError(f, "Enter your email."); return; }
+    busy(f, true, "Sending…");
+    const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
+    busy(f, false);
+    if(error){ showLoginError(f, authMsg(error)); return; }
+    f.outerHTML = `<div class="login-form"><p style="margin:0">If <b>${esc(email)}</b> has a portal account, a reset link is on its way. Open it on this device to choose a new password.</p></div>`;
+  });
+}
+function renderSetPassword(first){
+  document.getElementById("root").innerHTML = loginShell(first ? "Welcome! Choose a password" : "Choose a new password",
+    "Use at least 8 characters. You'll use it with your email to log in.",
+    `<form class="login-form" id="pwForm" novalidate>${loginErr("")}
+      <div class="field"><label for="np">New password</label><input type="password" id="np" name="pw" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="np2">Type it again</label><input type="password" id="np2" name="pw2" autocomplete="new-password" minlength="8" required></div>
+      <button type="submit" class="btn btn-primary">Save password</button></form>`);
+  const f = document.getElementById("pwForm");
+  f.addEventListener("input", () => { f.querySelector(".login-err").hidden = true; });
+  f.addEventListener("submit", async e => {
+    e.preventDefault();
+    if(f.pw.value.length < 8){ showLoginError(f, "Use at least 8 characters."); f.pw.focus(); return; }
+    if(f.pw.value !== f.pw2.value){ showLoginError(f, "The two passwords don't match."); f.pw2.focus(); return; }
+    busy(f, true, "Saving…");
+    const {data, error} = await sb.auth.updateUser({password: f.pw.value});
+    if(error){ busy(f, false); showLoginError(f, authMsg(error)); return; }
+    toast("Password saved"); history.replaceState(null, "", location.pathname); await enter(data.user);
+  });
+}
+function renderNotice(title, text){
+  document.getElementById("root").innerHTML = loginShell(title, "", `<div class="login-form"><p style="margin:0">${text}</p></div>`,
+    `<p class="foot"><button type="button" class="linkbtn" data-act="logout">Log out</button></p>`);
+}
+function renderLoading(text){ document.getElementById("root").innerHTML = `<div class="login"><p class="muted">${esc(text||"Loading…")}</p></div>`; }
+function renderNoConfig(){
+  renderNotice("Portal setup needed", `The portal isn't connected to its database yet. Add the Supabase URL and anon key in <b>js/config.js</b> (see README → “Connect to Supabase”).`);
+  document.querySelector(".login .foot")?.remove();
+}
+
+// After sign-in: load who this is and what they may see, then show the portal.
+async function enter(user){
+  renderLoading("Loading your portal…");
+  try {
+    const {data:p, error} = await sb.from("profiles").select("id,email,full_name,role,student_id").eq("id", user.id).maybeSingle();
+    if(error) throw error;
+    ME = {id:user.id, email:user.email, name:p?.full_name||"", role:p?.role||null, student:p?.student_id||null};
+    if(!ME.role){ renderNotice("Almost there", `You're signed in as <b>${esc(user.email)}</b>, but AGC Tutorials hasn't given this account access yet. We'll let you know when it's ready. Questions? Email <a href="mailto:rconcepcion@agctutorials.com">rconcepcion@agctutorials.com</a>.`); return; }
+    await loadAll();
+    if((ME.role==="student"||ME.role==="parent") && !stu(ME.student)){ renderNotice("Almost there", `Your account isn't linked to a student yet. Please ask AGC Tutorials to finish setting it up: <a href="mailto:rconcepcion@agctutorials.com">rconcepcion@agctutorials.com</a>.`); return; }
+    if(!ALLOWED[ME.role].includes(route().name)) location.hash = "#/"+NAV[ME.role][0][0];
+    render();
+  } catch(err) {
+    logError(err.message, "sign-in");
+    renderNotice("Couldn't load the portal", `Something went wrong while loading your data: ${esc(err.message)}. Please refresh the page to try again.`);
+  }
+}
+async function logout(){ ME = null; S = null; DB_READY = false; LAST = new Map(); try { await sb.auth.signOut(); } catch(e) {} history.replaceState(null, "", location.pathname); renderLogin(); }
+
 function whoLabel(){
-  if(ME.role==="tutor") return {n:S.tutor,r:"Founder & Tutor"};
-  if(ME.role==="admin") return {n:ADMIN,r:"Admin"};
-  if(ME.role==="superadmin") return {n:SUPER,r:"Super Admin"};
-  if(ME.role==="developer") return {n:DEV,r:"System maintenance"};
-  const s = stu(ME.student); return ME.role==="parent" ? {n:s.parent,r:"Parent of "+s.name.split(" ")[0]} : {n:s.name,r:"Student · "+s.grade};
+  if(ME.dev){  // Developer previewing another role
+    if(ME.role==="tutor") return {n:S.tutor||"Tutor",r:"Tutor"};
+    if(ME.role==="admin") return {n:ADMIN,r:"Admin"};
+    if(ME.role==="superadmin") return {n:SUPER,r:"Super Admin"};
+  }
+  const n = ME.name || ME.email;
+  if(ME.role==="tutor") return {n, r:n===S.tutor?"Founder & Tutor":"Tutor"};
+  if(ME.role==="admin") return {n, r:"Admin"};
+  if(ME.role==="superadmin") return {n, r:"Super Admin"};
+  if(ME.role==="developer") return {n, r:"System maintenance"};
+  const s = stu(ME.student); if(!s) return {n, r:""};
+  return ME.role==="parent" ? {n:s.parent||n,r:"Parent of "+s.name.split(" ")[0]} : {n:s.name,r:"Student · "+s.grade};
 }
 function render(){
   if(!ME){ renderLogin(); return; }
   let {name,args} = route();
-  if(!ALLOWED[ME.role]){ ME = null; saveMe(); renderLogin(); return; }
+  if(!ALLOWED[ME.role]){ logout(); return; }
   if(!ALLOWED[ME.role].includes(name)){ name = (navFor(ME.role)[0]||NAV[ME.role][0])[0]; history.replaceState(null,"","#/"+name); args=[]; }
   let html;
-  try { html = ME.role==="admin" && NEEDS[name] && !can(NEEDS[name]) ? V.restricted() : (V[name]||V.notfound)(...args); }
+  const noData = !Object.keys(S.courses||{}).length;
+  try { html = noData ? (isFullStaff() ? V.setup() : V.notready()) : ME.role==="admin" && NEEDS[name] && !can(NEEDS[name]) ? V.restricted() : (V[name]||V.notfound)(...args); }
   catch(err) { logError(err.message, "#/"+name); html = `<div class="head"><h1>Something went wrong</h1><p>This page couldn't load. The error was saved to the Developer error log.</p></div><div class="card"><p class="small muted" style="margin:0">${esc(err.message)}</p></div>`; }
   if(ME.dev){ const w0 = whoLabel(); html = `<div class="devbar"><span>Developer preview · viewing as <b>${esc(w0.n)}</b> (${esc(w0.r)})</span><button data-act="devback">Back to Developer</button></div>` + html; }
   const pending = S.assignments.filter(a=>a.status==="submitted").length;
@@ -111,11 +173,10 @@ function render(){
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if(!b) return;
   const a = b.dataset.act;
-  if(a==="login"){ ME = {role:b.dataset.role, student:b.dataset.student||null}; saveMe(); location.hash = "#/"+NAV[ME.role][0][0]; render(); }
-  if(a==="logout"){ ME = null; saveMe(); location.hash = ""; render(); }
+  if(a==="logout"){ logout(); }
+  if(a==="forgot"){ renderForgot(); }
+  if(a==="tologin"){ renderLogin(); }
   if(a==="togglepw"){ const i = document.getElementById("lp"), show = i.type==="password"; i.type = show?"text":"password"; b.textContent = show?"Hide":"Show"; b.setAttribute("aria-pressed", String(show)); i.focus(); }
-  if(a==="demofill"){ const f = document.getElementById("loginForm"); f.email.value = b.dataset.email; f.password.value = DEMO_PASSWORD; f.querySelector(".login-err").hidden = true; f.querySelector('button[type="submit"]').focus(); }
-  if(a==="reset"){ S = seed(); save(); toast("Demo data reset"); }
   if(a==="menu"){ document.getElementById("side").classList.add("open"); document.querySelector(".scrim").classList.add("show"); b.setAttribute("aria-expanded","true"); }
   if(a==="closemenu"){ document.getElementById("side").classList.remove("open"); b.classList.remove("show"); }
   if(a==="complete"){ const s = currentStudent(); if(!s.done.includes(b.dataset.lid)) s.done.push(b.dataset.lid); save(); toast("Lesson complete. One step higher!");
@@ -135,7 +196,14 @@ document.addEventListener("click", e => {
   if(a==="devexport"){ const blob = new Blob([JSON.stringify(S,null,2)],{type:"application/json"}); const l = document.createElement("a");
     l.href = URL.createObjectURL(blob); l.download = `agc-portal-backup_${today()}.json`; l.click(); setTimeout(()=>URL.revokeObjectURL(l.href),1000);
     logDev("Downloaded a backup"); save(); toast("Backup downloaded"); }
-  if(a==="devreset" && confirm("Replace ALL portal data in this browser with the demo data? Download a backup first if you need it.")){ S = seed(); logDev("Reset all data to demo data"); save(); toast("Reset to demo data"); render(); }
+  if(a==="devreset" && confirm("Replace ALL portal data for EVERYONE with the demo data? Download a backup first if you need it.")){ S = normalize(seed()); ensurePay(); logDev("Reset all data to demo data"); save()?.then(()=>{ toast("Reset to demo data"); render(); }); }
+  if(a==="dbseed" && isFullStaff()){ const d = normalize(seed());
+    if(b.dataset.mode==="courses") ["students","assignments","results","notes","sessions","renewals"].forEach(k => d[k] = []);
+    S = d; ensurePay(); logDev(b.dataset.mode==="courses" ? "Loaded the starter courses" : "Loaded the starter courses and demo students");
+    b.disabled = true; b.textContent = "Loading…"; save()?.then(()=>{ toast("Portal data loaded"); render(); }); }
+  if(a==="devimportold" && isFullStaff()){ const d = oldBrowserData(); if(!d) return;
+    if(!confirm("Replace ALL portal data for everyone with the data saved in this browser before the move to Supabase?")) return;
+    S = normalize(d); ensurePay(); logDev("Imported data saved in this browser"); save()?.then(()=>{ toast("Browser data imported"); render(); }); }
 });
 document.addEventListener("input", e => {
   if(e.target.id!=="pfq") return;
@@ -151,8 +219,8 @@ document.addEventListener("change", e => {
   if(e.target.id==="devimp" && e.target.files[0]){ const file = e.target.files[0]; file.text().then(txt => {
     let d; try { d = JSON.parse(txt); } catch(err) { toast("That file isn't valid JSON"); return; }
     if(!d || !Array.isArray(d.students) || !Array.isArray(d.notes) || !d.courses){ toast("That file isn't an AGC portal backup"); return; }
-    if(!confirm(`Replace ALL portal data in this browser with "${file.name}"?`)) return;
-    S = d; logDev("Imported backup "+file.name); save(); location.reload(); }); return; }
+    if(!confirm(`Replace ALL portal data for everyone with "${file.name}"?`)) return;
+    S = normalize(d); logDev("Imported backup "+file.name); save()?.then(()=>{ toast("Backup imported"); render(); }); }); return; }
   if(e.target.id==="ls"){ const pe = document.getElementById("lpe"); if(pe) pe.value = stu(e.target.value)?.parentEmail||""; }
 });
 document.addEventListener("submit", e => {
@@ -193,7 +261,16 @@ document.addEventListener("submit", e => {
     if(key==="students" && v.some(s => !s || !s.id || !s.name || !s.pkg || !Array.isArray(s.courses) || !Array.isArray(s.done))){ toast("Not saved: every student needs id, name, pkg, courses and done"); return; }
     S[key] = v; logDev(`Edited ${(DATA_KEYS.find(x=>x[0]===key)||[key,key])[1]}`); save();
     const w = healthChecks().filter(i=>i[0]==="warn").length; toast(w ? `Saved · ${w} health warning${w>1?"s":""} to review` : "Saved · all health checks pass"); render(); }
-  if(kind==="renew"){ if(ME?.role!=="parent") return; confirmRenewal(currentStudent(), f.dataset.pkg); render(); window.scrollTo(0,0); }
+  if(kind==="renew"){ if(ME?.role!=="parent") return; const btn = f.querySelector("button[type=submit],button:not([type])"); if(btn){ btn.disabled = true; btn.textContent = "Renewing…"; }
+    confirmRenewal(currentStudent(), f.dataset.pkg).then(() => { render(); window.scrollTo(0,0); }); }
+  if(kind==="account"){ if(!isFullStaff()) return; const btn = f.querySelector("button"); btn.disabled = true;
+    updateProfile(f.dataset.id, {full_name:(d.name||"").trim(), role:d.role||null, student_id:["student","parent"].includes(d.role) ? (d.student||null) : null})
+      .then(() => { toast("Account saved"); render(); }).catch(err => { btn.disabled = false; toast("Not saved: "+err.message); }); }
+  if(kind==="invite"){ if(!isFullStaff()) return; const btn = f.querySelector("button"); btn.disabled = true; btn.textContent = "Sending…";
+    const email = d.email.trim().toLowerCase(), name = d.name.trim();
+    inviteAccount(email, name).then(p => p ? updateProfile(p.id, {full_name:name, role:d.role||null, student_id:["student","parent"].includes(d.role) ? (d.student||null) : null}).then(() => p) : null)
+      .then(p => { toast(p ? "Invitation sent to "+email : "Invitation sent. Set the role once "+email+" appears in the list."); render(); })
+      .catch(err => { btn.disabled = false; btn.textContent = "Send invitation"; toast("Not sent: "+(/signups? not allowed/i.test(err.message) ? "turn on sign-ups in Supabase (see README)" : err.message)); }); }
   if(kind==="avail"){ if(!canAvail()) return;
     const allDay = !!d.allday, start = allDay ? "00:00" : d.start, end = allDay ? "24:00" : d.end;
     if(end <= start){ toast("End time must be after the start time"); return; }
@@ -209,5 +286,17 @@ document.addEventListener("submit", e => {
   if(kind==="hours"){ HP = {status:d.status, tutor:d.tutor||"all", student:d.student, from:d.from<=d.to?d.from:d.to, to:d.from<=d.to?d.to:d.from}; render(); }
   if(kind==="session"){ S.sessions.push({id:uid("ss"),student:d.student,date:d.date,time:d.time,subject:d.subject.trim(),service:d.service,mode:d.mode}); save(); toast("Session scheduled"); render(); }
 });
-window.addEventListener("hashchange", () => { if(route().name!=="quiz") lastQuiz=null; if(route().name!=="packages") RENEW=null; render(); window.scrollTo(0,0); });
-render();
+window.addEventListener("hashchange", () => { if(!ME || !S) return; if(route().name!=="quiz") lastQuiz=null; if(route().name!=="packages") RENEW=null; render(); window.scrollTo(0,0); });
+
+/* ---------- start ---------- */
+async function start(){
+  if(!sb){ renderNoConfig(); return; }
+  if(AUTH_LINK.error){ history.replaceState(null, "", location.pathname); renderLogin("That link has expired or was already used. Log in, or use “Forgot password?” to get a new one."); return; }
+  renderLoading();
+  sb.auth.onAuthStateChange(event => { if(event==="PASSWORD_RECOVERY") renderSetPassword(false); });
+  const {data:{session}} = await sb.auth.getSession();
+  if(!session){ renderLogin(); return; }
+  if(["invite","recovery","signup","magiclink"].includes(AUTH_LINK.type)){ renderSetPassword(AUTH_LINK.type!=="recovery"); return; }
+  await enter(session.user);
+}
+start();
