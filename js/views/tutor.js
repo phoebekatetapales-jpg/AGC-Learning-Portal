@@ -5,7 +5,7 @@
 /* ---------- views: tutor ---------- */
 V.tdash = () => {
   const up = upcoming().slice(0,5), sub = S.assignments.filter(a=>a.status==="submitted"), low = S.students.filter(s=>remaining(s)<=2);
-  return `<div class="head"><h1>${greeting()}, Rochelle</h1><p>${S.students.length} active students · ${up.length} upcoming sessions</p></div>
+  return `<div class="head"><h1>${greeting()}, ${esc(((ME.dev?S.tutor:ME.name)||"there").split(" ")[0])}</h1><p>${S.students.length} active students · ${up.length} upcoming sessions</p></div>
   <div class="grid g3">
     <div class="card hero-card"><div class="label">Work to review</div><div class="big">${sub.length}</div><a class="linkish" style="color:var(--gold)" href="#/review">Open review queue</a></div>
     <div class="card"><div class="label">Sessions this week</div><div class="big">${upcoming().filter(x=>daysUntil(x.date)<7).length}</div><a class="linkish" href="#/schedule">View schedule</a></div>

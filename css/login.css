@@ -50,3 +50,4 @@
 .devbar button{background:#0B2545;color:#F9F7F2;border:0;border-radius:8px;padding:6px 12px;font-family:var(--display);font-size:.85rem;cursor:pointer}
 textarea.code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.85rem;line-height:1.5;white-space:pre;overflow:auto;tab-size:2}
 @media (max-width:680px){.roles,.roles-2{grid-template-columns:1fr}}
+.linkbtn{background:none;border:0;padding:0;color:var(--gold-text);cursor:pointer;font:inherit;text-decoration:underline}

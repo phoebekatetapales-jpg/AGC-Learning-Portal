@@ -136,30 +136,20 @@ function can(p){
 }
 const isStaff = () => ["tutor","admin","superadmin"].includes(ME?.role);
 // [name, length, sessions, rate per session, price, savings]
+// Keep sessions and prices in step with renew_package() in supabase/schema.sql.
 const PACKAGES = [["Flex Aspire Pass","Pay-as-you-go",1,100,100,0],["Sprint Growth Pack","8 sessions",8,90,720,80],["Momentum Growth Pack","16 sessions",16,85,1360,240],["Ascent Progress Pack","32 sessions",32,80,2560,640],["Semester Conquer Pass","48 sessions",48,75,3600,1200],["Apex Scholar Elite","72 sessions",72,70,5040,2160]];
-let S, ME;
-try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) { S = null; }
-if(!S || !S.students) S = seed();
-if(!S.adminPerms) S.adminPerms = defaultPerms();
-PERMS.forEach(p => { if(S.adminPerms[p[0]]==null) S.adminPerms[p[0]] = p[3]; });
-if(!S.accessLog) S.accessLog = [];
-// Program renamed 2026-11-11: update sessions, notes and courses saved under the old name
-Object.values(S).forEach(v => { if(v && typeof v==="object") Object.values(v).forEach(o => { if(o && o.service==="AGC Core Tutoring: In-person Specialized Tutoring") o.service = "AGC Core Tutoring"; }); });
-{ const base = seed(); S.students.forEach(s => { const b = base.students.find(x=>x.id===s.id);
-  if(s.parentEmail==null) s.parentEmail = b ? b.parentEmail : "";
-  if(!Array.isArray(s.tutors)) s.tutors = [S.tutor];
-  if(!s.profile) s.profile = b && b.name===s.name ? {...b.profile} : {};
-  if(s.pkg.price==null){ const bp = b && b.pkg.name===s.pkg.name ? b.pkg : null; const rate = (PACKAGES.find(p=>p[0]===s.pkg.name)||[])[3]||0;
-    Object.assign(s.pkg, bp ? {price:bp.price,paid:bp.paid,due:bp.due,expires:bp.expires} : {price:rate*s.pkg.total,paid:0,due:"",expires:""}); } }); }
-try { ME = JSON.parse(localStorage.getItem(ME_KEY)); } catch(e) { ME = null; }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
-function saveMe(){ try{ ME ? localStorage.setItem(ME_KEY, JSON.stringify(ME)) : localStorage.removeItem(ME_KEY); }catch(e){} }
+// S: all portal data the signed-in person may see (loaded from Supabase by loadAll() in db.js).
+// ME: who is signed in: {id, email, name, role, student}. Set after sign-in.
+let S = null, ME = null;
+function saveMe(){}  // sign-in is kept by Supabase; nothing else to store
+// Portal data saved in this browser before the move to Supabase (Developer → System can import it)
+function oldBrowserData(){ try { const d = JSON.parse(localStorage.getItem(KEY)); return d && Array.isArray(d.students) ? d : null; } catch(e) { return null; } }
 
 /* ---------- data helpers ---------- */
 const stu = id => S.students.find(s => s.id === id);
 // The tutor(s) assigned to a student, as "Name, Name"
 const tutorsOf = s => (s.tutors||[]).join(", ");
-const lessonsOf = c => c.modules.flatMap(m => m.lessons);
+const lessonsOf = c => c ? c.modules.flatMap(m => m.lessons) : [];
 const courseProgress = (s, cid) => { const ls = lessonsOf(S.courses[cid]); const d = ls.filter(l => s.done.includes(l.id)).length; return {done:d,total:ls.length}; };
 const overall = s => s.courses.reduce((a,c)=>{const p=courseProgress(s,c);a.done+=p.done;a.total+=p.total;return a},{done:0,total:0});
 const remaining = s => Math.max(0, s.pkg.total - s.pkg.used);

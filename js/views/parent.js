@@ -68,12 +68,11 @@ V.packages = () => {
   ${hist.length?`<h2 class="section-title">Past packages</h2><div class="card"><div class="list">${hist.map(h=>`<div class="row"><div><h4>${esc(h.name)}</h4><div class="meta">${h.used} of ${h.total} sessions used · ${money(h.paid||0)} of ${money(h.price||0)} paid${h.carried?` · ${h.carried} carried over`:""}</div></div><span class="small muted" style="white-space:nowrap">Renewed ${fmt(h.renewed)}</span></div>`).join("")}</div></div>`:""}
   <p class="small muted" style="margin-top:14px">Questions about packages? Contact AGC Tutorials${canRenew?"":" or use the cart on our website"}.</p>`;
 };
-function confirmRenewal(s, name){
+// Renewing runs in the database (renew_package in supabase/schema.sql), so families can't change prices.
+async function confirmRenewal(s, name){
   const p = PACKAGES.find(x => x[0]===name); if(!p) return;
-  const r = renewPlan(s, p), old = s.pkg;
-  (s.pkgHistory ||= []).push({...old, carried:r.carry, renewed:today()});
-  s.pkg = {name:p[0], total:r.total, used:0, price:r.price + r.old, paid:0, due:r.due, expires:r.expires, ...(r.old?{prevOwed:r.old}:{})};
-  (S.renewals ||= []).push({id:uid("rn"), student:s.id, date:today(), from:old.name, to:p[0], sessions:p[2], carried:r.carry, amount:r.price + r.old, by:s.parent});
-  RENEW = null; save();
-  toast(`Renewed: ${p[0]} · ${r.total} sessions · ${money(r.price + r.old)} due ${fmt(r.due)}`);
+  const {data, error} = await sb.rpc("renew_package", {p_student:s.id, p_package:p[0]});
+  if(error){ logError("Renewal failed: "+error.message, location.hash); toast("Renewal didn't go through: "+error.message); return; }
+  RENEW = null; await loadAll();
+  toast(`Renewed: ${data.name} · ${data.total} sessions · ${money(data.amount)} due ${fmt(data.due)}`);
 }
