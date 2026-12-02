@@ -49,7 +49,7 @@ function renderLogin(msg){
       <div class="login-row"><label><input type="checkbox" name="remember" ${(()=>{try{return localStorage.getItem(REMEMBER_KEY)==="0"?"":"checked"}catch(e){return "checked"}})()}> Keep me logged in</label><button type="button" class="linkbtn" data-act="forgot">Forgot password?</button></div>
       <button type="submit" class="btn btn-primary">Log in</button>
     </form>`,
-    `<p class="foot">New to the portal? Ask AGC Tutorials for an invitation at <a href="mailto:rconcepcion@agctutorials.com">rconcepcion@agctutorials.com</a>.</p>`);
+    `<p class="foot">New to the portal? Ask AGC Tutorials for an invitation at <a href="mailto:rconcepcion@agctutorials.com">rconcepcion@agctutorials.com</a>.</p><p class="foot" data-install-slot="linkbtn">${installButton("linkbtn")}</p>`);
   const f = document.getElementById("loginForm");
   f.addEventListener("input", () => { f.querySelector(".login-err").hidden = true; });
   f.addEventListener("submit", async e => {
@@ -123,6 +123,7 @@ async function enter(user){
     render();
   } catch(err) {
     logError(err.message, "sign-in");
+    if(!navigator.onLine){ renderNotice("You're offline", "Connect to the internet, then reopen the app. The portal needs a connection to load your latest lessons, notes and schedule."); return; }
     renderNotice("Couldn't load the portal", `Something went wrong while loading your data: ${esc(err.message)}. Please refresh the page to try again.`);
   }
 }
@@ -163,6 +164,7 @@ function render(){
     <aside class="side" id="side"><div class="logo"><img src="${LOGO}" alt="AGC Tutorials"></div>
       <nav aria-label="Main">${navFor(ME.role).map(([k,l])=>{const badge=k==="review"&&pending?`<span class="pill">${pending}</span>`:k==="assignments"&&todo?`<span class="pill">${todo}</span>`:"";return `<a href="#/${k}" ${k===active?'aria-current="page"':""}>${l}${badge}</a>`}).join("")}</nav>
       ${viewAsSelect()}
+      <div data-install-slot="installbtn">${installButton("installbtn")}</div>
       <div class="who"><b>${esc(w.n)}</b><span>${esc(w.r)}</span><br><button data-act="logout">Log out</button></div>
     </aside>
     <main><div class="page">${html}</div></main></div>`;
@@ -175,6 +177,8 @@ document.addEventListener("click", e => {
   const a = b.dataset.act;
   if(a==="logout"){ logout(); }
   if(a==="forgot"){ renderForgot(); }
+  if(a==="install"){ installApp(); }
+  if(a==="closeioshelp"){ closeIOSHelp(); }
   if(a==="tologin"){ renderLogin(); }
   if(a==="togglepw"){ const i = document.getElementById("lp"), show = i.type==="password"; i.type = show?"text":"password"; b.textContent = show?"Hide":"Show"; b.setAttribute("aria-pressed", String(show)); i.focus(); }
   if(a==="menu"){ document.getElementById("side").classList.add("open"); document.querySelector(".scrim").classList.add("show"); b.setAttribute("aria-expanded","true"); }
