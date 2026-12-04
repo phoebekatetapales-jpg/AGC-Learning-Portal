@@ -80,13 +80,16 @@ function renderForgot(){
     f.outerHTML = `<div class="login-form"><p style="margin:0">If <b>${esc(email)}</b> has a portal account, a reset link is on its way. Open it on this device to choose a new password.</p></div>`;
   });
 }
-function renderSetPassword(first){
-  document.getElementById("root").innerHTML = loginShell(first ? "Welcome! Choose a password" : "Choose a new password",
-    "Use at least 8 characters. You'll use it with your email to log in.",
+// first: arrived from an invitation. temp: logged in with a temporary password the Super Admin set.
+function renderSetPassword(first, temp){
+  document.getElementById("root").innerHTML = loginShell(temp ? "Choose your own password" : first ? "Welcome! Choose a password" : "Choose a new password",
+    temp ? "You logged in with a temporary password. Choose your own to continue (at least 8 characters)."
+         : "Use at least 8 characters. You'll use it with your email to log in.",
     `<form class="login-form" id="pwForm" novalidate>${loginErr("")}
       <div class="field"><label for="np">New password</label><input type="password" id="np" name="pw" autocomplete="new-password" minlength="8" required></div>
       <div class="field"><label for="np2">Type it again</label><input type="password" id="np2" name="pw2" autocomplete="new-password" minlength="8" required></div>
-      <button type="submit" class="btn btn-primary">Save password</button></form>`);
+      <button type="submit" class="btn btn-primary">Save password</button></form>`,
+    temp ? `<p class="foot"><button type="button" class="linkbtn" data-act="logout">Log out</button></p>` : "");
   const f = document.getElementById("pwForm");
   f.addEventListener("input", () => { f.querySelector(".login-err").hidden = true; });
   f.addEventListener("submit", async e => {
@@ -94,7 +97,7 @@ function renderSetPassword(first){
     if(f.pw.value.length < 8){ showLoginError(f, "Use at least 8 characters."); f.pw.focus(); return; }
     if(f.pw.value !== f.pw2.value){ showLoginError(f, "The two passwords don't match."); f.pw2.focus(); return; }
     busy(f, true, "Saving…");
-    const {data, error} = await sb.auth.updateUser({password: f.pw.value});
+    const {data, error} = await sb.auth.updateUser({password: f.pw.value, data: {temp_password: false}});
     if(error){ busy(f, false); showLoginError(f, authMsg(error)); return; }
     toast("Password saved"); history.replaceState(null, "", location.pathname); await enter(data.user);
   });
@@ -111,6 +114,7 @@ function renderNoConfig(){
 
 // After sign-in: load who this is and what they may see, then show the portal.
 async function enter(user){
+  if(user?.user_metadata?.temp_password){ renderSetPassword(false, true); return; }  // added by the Super Admin
   renderLoading("Loading your portal…");
   try {
     const {data:p, error} = await sb.from("profiles").select("id,email,full_name,role,student_id").eq("id", user.id).maybeSingle();
@@ -182,6 +186,9 @@ document.addEventListener("click", e => {
   if(a==="logout"){ logout(); }
   if(a==="forgot"){ renderForgot(); }
   if(a==="install"){ installApp(); }
+  if(a==="genpw"){ const i = document.getElementById("qapw"); if(i){ i.value = tempPassword(); i.focus(); } }
+  if(a==="copycred"){ copyLogin(); }
+  if(a==="dismissadded"){ ADDED = null; render(); }
   if(a==="closeioshelp"){ closeIOSHelp(); }
   if(a==="tologin"){ renderLogin(); }
   if(a==="togglepw"){ const i = document.getElementById("lp"), show = i.type==="password"; i.type = show?"text":"password"; b.textContent = show?"Hide":"Show"; b.setAttribute("aria-pressed", String(show)); i.focus(); }
@@ -278,6 +285,7 @@ document.addEventListener("submit", e => {
   if(kind==="account"){ if(!isFullStaff()) return; const btn = f.querySelector("button"); btn.disabled = true;
     updateProfile(f.dataset.id, {full_name:(d.name||"").trim(), role:d.role||null, student_id:["student","parent"].includes(d.role) ? (d.student||null) : null})
       .then(() => { toast("Account saved"); render(); }).catch(err => { btn.disabled = false; toast("Not saved: "+err.message); }); }
+  if(kind==="quickadd"){ if(!isFullStaff()) return; addUserNow(f, d); }
   if(kind==="invite"){ if(!isFullStaff()) return; const btn = f.querySelector("button"); btn.disabled = true; btn.textContent = "Sending…";
     const email = d.email.trim().toLowerCase(), name = d.name.trim();
     inviteAccount(email, name).then(p => p ? updateProfile(p.id, {full_name:name, role:d.role||null, student_id:["student","parent"].includes(d.role) ? (d.student||null) : null}).then(() => p) : null)
@@ -301,7 +309,7 @@ document.addEventListener("submit", e => {
   if(kind==="hours"){ HP = {status:d.status, tutor:d.tutor||"all", student:d.student, from:d.from<=d.to?d.from:d.to, to:d.from<=d.to?d.to:d.from}; render(); }
   if(kind==="session"){ S.sessions.push({id:uid("ss"),student:d.student,date:d.date,time:d.time,subject:d.subject.trim(),service:d.service,mode:d.mode}); save(); toast("Session scheduled"); render(); }
 });
-window.addEventListener("hashchange", () => { if(!ME || !S) return; if(route().name!=="calendar") CAL.open = false; if(route().name!=="quiz") lastQuiz=null; if(route().name!=="packages") RENEW=null; render(); window.scrollTo(0,0); });
+window.addEventListener("hashchange", () => { if(!ME || !S) return; if(route().name!=="calendar") CAL.open = false; if(route().name!=="accounts") ADDED = null; if(route().name!=="quiz") lastQuiz=null; if(route().name!=="packages") RENEW=null; render(); window.scrollTo(0,0); });
 
 /* ---------- start ---------- */
 async function start(){

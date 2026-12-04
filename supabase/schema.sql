@@ -358,6 +358,48 @@ end $$;
 revoke all on function public.update_my_profile(text, text) from public, anon;
 grant execute on function public.update_my_profile(text, text) to authenticated;
 
+-- ---------- Accounts page: add a user straight away (no invitation email) ----------
+-- Super Admin / Developer only. Creates a confirmed login with a temporary password; the portal asks
+-- the person to choose their own password the first time they log in (user_metadata.temp_password).
+create or replace function public.admin_create_user(p_email text, p_password text, p_name text,
+  p_role text default null, p_student text default null) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  em text := lower(btrim(coalesce(p_email, ''))); nm text := btrim(coalesce(p_name, ''));
+  uid uuid := gen_random_uuid();
+begin
+  if not public.is_full_staff() then raise exception 'Only the Super Admin can add users'; end if;
+  if em !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'Enter a valid email address'; end if;
+  if length(coalesce(p_password, '')) < 8 then raise exception 'The temporary password needs at least 8 characters'; end if;
+  if nm = '' then raise exception 'Enter the person''s name'; end if;
+  if p_role is not null and p_role not in ('student','parent','tutor','admin','superadmin','developer') then
+    raise exception 'Unknown role: %', p_role;
+  end if;
+  if p_role in ('student','parent') and (p_student is null or not exists (select 1 from public.students where id = p_student)) then
+    raise exception 'Choose the student for this % account', p_role;
+  end if;
+  if exists (select 1 from auth.users where lower(email) = em) then
+    raise exception 'There is already an account for %', em;
+  end if;
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+      confirmation_token, recovery_token, email_change_token_new, email_change)
+    values ('00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', em,
+      extensions.crypt(p_password, extensions.gen_salt('bf')), now(),
+      '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', nm, 'temp_password', true),
+      now(), now(), '', '', '', '');
+  insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+    values (gen_random_uuid(), uid, uid::text,
+      jsonb_build_object('sub', uid::text, 'email', em, 'email_verified', true), 'email', now(), now(), now());
+  -- the new-user trigger made the profile; now give it its name, role and student
+  update public.profiles set full_name = nm, role = p_role,
+      student_id = case when p_role in ('student','parent') then p_student else null end
+    where id = uid;
+  return uid;
+end $$;
+revoke all on function public.admin_create_user(text, text, text, text, text) from public, anon;
+grant execute on function public.admin_create_user(text, text, text, text, text) to authenticated;
+
 -- When someone confirms a new email address, show it on the Accounts page too.
 create or replace function public.sync_profile_email() returns trigger
 language plpgsql security definer set search_path = public as $$
