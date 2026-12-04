@@ -267,3 +267,10 @@ html.panel-open{overflow:hidden}
   .dp-foot .btn{flex:1 1 auto}
 }
 @media (prefers-reduced-motion:reduce){.day-panel.anim .dp-sheet,.day-panel.anim .dp-backdrop{animation:none}}
+.acct-added{border:2px solid var(--gold);margin-bottom:16px}
+.acct-cred{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px;margin:6px 0 16px;padding:12px 14px;background:var(--surface-2);border-radius:10px}
+.acct-cred div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.acct-cred b{font-family:var(--display);font-weight:600;overflow-wrap:anywhere}
+.acct-cred .mono{font-family:ui-monospace,Consolas,monospace;font-size:1.05rem;letter-spacing:.04em}
+@media (max-width:700px){.acct-cred{grid-template-columns:1fr}}
+@media (min-width:1001px){.acct-invite .form-row:has(#qapw){grid-template-columns:repeat(5,minmax(0,1fr))}}
